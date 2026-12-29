@@ -118,7 +118,7 @@
             <artifactId>quarkus-smallrye-health</artifactId>
         </dependency>
 
-        <!-- Tolerance aux pannes : @Timeout, @Retry, @CircuitBreaker, @Fallback -->
+        <!-- Tolerance aux pannes : @Timeout, @Retry, @Fallback -->
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-fault-tolerance</artifactId>
