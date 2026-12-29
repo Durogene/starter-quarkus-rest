@@ -14,108 +14,189 @@ import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
+import org.acme.catalog.translation.application.TranslationService;
+import org.acme.catalog.translation.application.dto.TranslationDTO;
+import org.acme.catalog.translation.application.dto.usecases.TranslateRequest;
 import org.acme.catalog.user.application.UserService;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
+import java.util.Optional;
+
+/**
+ * Fait le lien entre Discord et l'application.
+ * Le bot ne contient pas de logique metier : il ecoute, puis delegue aux services.
+ */
 @ApplicationScoped
 public class DiscordBot {
 
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordBot.class);
+    private static final String TRANSLATE_COMMAND = "!traduire ";
+    private static final int MAX_TEXT_LENGTH = 1000;
+
+    @ConfigProperty(name = "discord.enabled", defaultValue = "true")
+    boolean enabled;
+
+    // Optional : une variable DISCORD_TOKEN absente ne bloque plus le demarrage
     @ConfigProperty(name = "discord.token")
-    String token;
+    Optional<String> token;
+
+    @ConfigProperty(name = "discord.welcome-role-id")
+    String welcomeRoleId;
 
     private final UserService userService;
-    private GatewayDiscordClient gateway;
+    private final TranslationService translationService;
 
-    public DiscordBot(UserService userService) {
+    private volatile GatewayDiscordClient gateway;
+
+    public DiscordBot(
+            UserService userService,
+            TranslationService translationService
+    ) {
         this.userService = userService;
+        this.translationService = translationService;
     }
 
     void onStart(@Observes StartupEvent event) {
-
-        gateway = DiscordClientBuilder.create(token)
-                .build()
-                .gateway()
-                .setEnabledIntents(IntentSet.of(
-                        Intent.GUILDS,
-                        Intent.GUILD_MEMBERS,
-                        Intent.GUILD_MESSAGES,
-                        Intent.MESSAGE_CONTENT
-                ))
-                .login()
-                .block();
-
-        if (gateway == null) {
-            throw new IllegalStateException(
-                    "Connexion Discord impossible"
-            );
+        if (!isEnabled()) {
+            LOG.warn("Bot Discord desactive (discord.enabled=false ou DISCORD_TOKEN absent)");
+            return;
         }
 
-        // Commande !ping
-        gateway.on(MessageCreateEvent.class)
-                .filter(message -> !message.getMessage()
-                        .getAuthor()
-                        .map(user -> user.isBot())
-                        .orElse(false))
-                .filter(message -> message.getMessage()
-                        .getContent()
-                        .equalsIgnoreCase("!ping"))
-                .flatMap(message -> message.getMessage()
-                        .getChannel()
-                        .flatMap(channel ->
-                                channel.createMessage("Pong!")))
-                .subscribe();
+        try {
+            gateway = DiscordClientBuilder.create(token.get())
+                    .build()
+                    .gateway()
+                    .setEnabledIntents(IntentSet.of(
+                            Intent.GUILDS,
+                            Intent.GUILD_MEMBERS,
+                            Intent.GUILD_MESSAGES,
+                            Intent.MESSAGE_CONTENT
+                    ))
+                    .login()
+                    .block();
+        } catch (RuntimeException e) {
+            // L'API REST reste utilisable ; /q/health/ready passe a DOWN
+            LOG.error("Connexion a Discord impossible", e);
+            return;
+        }
 
-        // Arrivée d'un nouveau membre
-        gateway.on(MemberJoinEvent.class)
-                .flatMap(joinEvent -> {
+        if (gateway == null) {
+            LOG.error("Connexion a Discord impossible");
+            return;
+        }
 
-                    var member = joinEvent.getMember();
+        listenToPing();
+        listenToTranslate();
+        listenToNewMembers();
 
-                    String discordId =
-                            member.getId().asString();
-
-                    String username =
-                            member.getUsername();
-
-                    String displayName =
-                            member.getDisplayName();
-
-                    Snowflake roleId =
-                            Snowflake.of("1566923357985706054");
-
-                    return Mono.fromRunnable(() ->
-                                    userService.registerDiscordMember(
-                                            discordId,
-                                            username,
-                                            displayName
-                                    ))
-                            .subscribeOn(
-                                    reactor.core.scheduler.Schedulers.boundedElastic()
-                            )
-                            .then(member.addRole(roleId))
-                            .doOnSuccess(ignored ->
-                                    System.out.println(
-                                            "Membre enregistré et rôle attribué : "
-                                                    + username
-                                    ))
-                            .onErrorResume(error -> {
-                                System.err.println(
-                                        "Erreur pour " + username
-                                                + " : " + error.getMessage()
-                                );
-                                return Mono.empty();
-                            });
-                })
-                .subscribe();
-
-        System.out.println("Bot Manager connecté à Discord !");
+        LOG.info("Bot Manager connecte a Discord");
     }
 
     void onStop(@Observes ShutdownEvent event) {
         if (gateway != null) {
             gateway.logout().block();
         }
+    }
+
+    public boolean isEnabled() {
+        return enabled && token.filter(t -> !t.isBlank()).isPresent();
+    }
+
+    public boolean isConnected() {
+        return gateway != null;
+    }
+
+    /** !ping -> Pong! */
+    private void listenToPing() {
+        gateway.on(MessageCreateEvent.class)
+                .filter(this::isFromHuman)
+                .filter(event -> event.getMessage()
+                        .getContent()
+                        .equalsIgnoreCase("!ping"))
+                .flatMap(event -> reply(event, "Pong!"))
+                .subscribe();
+    }
+
+    /** !traduire Bonjour -> demande la traduction au microservice d'IA */
+    private void listenToTranslate() {
+        gateway.on(MessageCreateEvent.class)
+                .filter(this::isFromHuman)
+                .filter(event -> event.getMessage()
+                        .getContent()
+                        .startsWith(TRANSLATE_COMMAND))
+                .flatMap(this::translateAndReply)
+                .subscribe();
+    }
+
+    private Mono<Void> translateAndReply(MessageCreateEvent event) {
+        String text = event.getMessage()
+                .getContent()
+                .substring(TRANSLATE_COMMAND.length())
+                .trim();
+
+        if (text.isEmpty() || text.length() > MAX_TEXT_LENGTH) {
+            return reply(event, "Utilisation : !traduire <texte de 1 a "
+                    + MAX_TEXT_LENGTH + " caracteres>");
+        }
+
+        // L'appel REST est bloquant : on le sort du thread de Discord4J
+        return Mono.fromCallable(() -> translationService.translate(
+                        new TranslateRequest(text, "anglais")))
+                .subscribeOn(Schedulers.boundedElastic())
+                .map(TranslationDTO::text)
+                .flatMap(answer -> reply(event, answer))
+                .onErrorResume(error -> {
+                    LOG.error("Erreur pendant la commande !traduire", error);
+                    return Mono.empty();
+                });
+    }
+
+    /** Nouveau membre -> enregistrement en base, puis attribution du role */
+    private void listenToNewMembers() {
+        gateway.on(MemberJoinEvent.class)
+                .flatMap(event -> {
+                    var member = event.getMember();
+
+                    return Mono.fromRunnable(() ->
+                                    userService.registerDiscordMember(
+                                            member.getId().asString(),
+                                            member.getUsername(),
+                                            member.getDisplayName()
+                                    ))
+                            .subscribeOn(Schedulers.boundedElastic())
+                            .then(member.addRole(Snowflake.of(welcomeRoleId)))
+                            .doOnSuccess(ignored -> LOG.info(
+                                    "Membre enregistre et role attribue : {}",
+                                    member.getUsername()))
+                            .onErrorResume(error -> {
+                                LOG.error("Erreur pour le membre {}",
+                                        member.getUsername(), error);
+                                return Mono.empty();
+                            });
+                })
+                .subscribe();
+    }
+
+    private boolean isFromHuman(MessageCreateEvent event) {
+        return !event.getMessage()
+                .getAuthor()
+                .map(user -> user.isBot())
+                .orElse(false);
+    }
+
+    private Mono<Void> reply(MessageCreateEvent event, String text) {
+        return event.getMessage()
+                .getChannel()
+                .flatMap(channel -> channel.createMessage(text))
+                .then()
+                .onErrorResume(error -> {
+                    LOG.error("Reponse Discord impossible", error);
+                    return Mono.empty();
+                });
     }
 }

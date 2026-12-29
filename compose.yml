@@ -53,6 +53,9 @@ services:
       # Stratégie Hibernate (update pour dev, validate pour prod)
       HIBERNATE_GENERATION: ${HIBERNATE_GENERATION:-update}
 
+      # Bot Discord : sans token, le bot reste desactive
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+
       # Logs
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_SQL: ${LOG_SQL:-false}
@@ -71,7 +74,7 @@ services:
     # Vérification de l'état de santé de l'application Quarkus
     healthcheck:
       test:
-        ["CMD-SHELL", "curl -f http://localhost:8080/health/ready || exit 1"]
+        ["CMD-SHELL", "curl -f http://localhost:8080/q/health/ready || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5

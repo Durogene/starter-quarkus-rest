@@ -3,8 +3,6 @@ package org.acme.catalog.guild.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.NotFoundException;
 
 import org.acme.catalog.guild.application.dto.GuildDTO;
 import org.acme.catalog.guild.application.dto.usecases.CreateGuildRequest;
@@ -16,6 +14,7 @@ import org.acme.catalog.guild.infrastructure.persistence.GuildRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @ApplicationScoped
 public class GuildService {
@@ -35,7 +34,7 @@ public class GuildService {
     public GuildDTO create(CreateGuildRequest request) {
 
         if (guildRepository.existsByDiscordId(request.discordId())) {
-            throw new BadRequestException(
+            throw new IllegalStateException(
                     "A guild with this Discord ID already exists"
             );
         }
@@ -53,10 +52,12 @@ public class GuildService {
         return guildMapper.toDTO(guild);
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public List<GuildDTO> findAll() {
         return findAll(0, 20, null);
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public List<GuildDTO> findAll(
             int page, int size, String name
     ) {
@@ -71,17 +72,18 @@ public class GuildService {
 
     private void validatePagination(int page, int size) {
         if (page < 0 || size < 1 || size > 100) {
-            throw new BadRequestException(
+            throw new IllegalArgumentException(
                     "Page must be >= 0 and size between 1 and 100"
             );
         }
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public GuildDTO findByDiscordId(String discordId) {
         GuildEntity entity = guildRepository
                 .findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException(
+                        new NoSuchElementException(
                                 "Guild not found: " + discordId
                         )
                 );
@@ -97,7 +99,7 @@ public class GuildService {
         GuildEntity entity = guildRepository
                 .findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException(
+                        new NoSuchElementException(
                                 "Guild not found: " + discordId
                         )
                 );
@@ -113,7 +115,7 @@ public class GuildService {
         GuildEntity entity = guildRepository
                 .findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException(
+                        new NoSuchElementException(
                                 "Guild not found: " + discordId
                         )
                 );

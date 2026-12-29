@@ -1,0 +1,28 @@
+### Etat de l'application (base de donnees + Discord)
+GET http://localhost:8080/q/health/ready
+
+### Metriques
+GET http://localhost:8080/q/metrics
+
+### Creer un serveur Discord (guild)
+POST http://localhost:8080/api/v1/guilds
+Content-Type: application/json
+
+{"discordId": "123456789012345678", "name": "Mon serveur", "description": "Test"}
+
+### Meme requete une deuxieme fois : 409 Conflict
+
+### Identifiant invalide : 400 Bad Request
+POST http://localhost:8080/api/v1/guilds
+Content-Type: application/json
+
+{"discordId": "abc", "name": "Mon serveur"}
+
+### Pagination : page 0, deux resultats
+GET http://localhost:8080/api/v1/guilds?page=0&size=2
+
+### Traduction (arreter ia-service pour voir la reponse de secours)
+POST http://localhost:8080/api/v1/translations
+Content-Type: application/json
+
+{"text": "Bonjour tout le monde", "targetLanguage": "anglais"}

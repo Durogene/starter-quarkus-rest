@@ -1,3 +1,37 @@
+# Bot Manager
+
+Projet fil rouge : une application Quarkus qui modélise un serveur Discord
+(guilds, channels, rôles, utilisateurs), un bot Discord4J, et un microservice d'IA.
+
+```
+Discord <--> application principale :8080 --REST--> ia-service :8081 --> LLM
+                      |
+                 PostgreSQL :15432
+```
+
+| Dossier | Rôle |
+|---|---|
+| `src/` | API REST, persistance, bot Discord |
+| `ia-service/` | Microservice d'IA : `POST /api/v1/ia/translate` |
+
+## Lancer le projet
+
+Variables utiles (toutes facultatives) : `DISCORD_TOKEN`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_URL`.
+Ne jamais les écrire dans un fichier versionné.
+
+```bash
+docker compose up -d postgres          # base de données
+./mvnw quarkus:dev                     # terminal 1 : application principale
+./mvnw -f ia-service quarkus:dev       # terminal 2 : microservice d'IA
+```
+
+Tests : `./mvnw test` et `./mvnw -f ia-service test`.
+Exemples de requêtes : [`requests.http`](requests.http).
+
+---
+
+Le reste de ce fichier décrit le projet de départ fourni en cours.
+
 # Product Catalog — Quarkus REST Starter
 
 > **Lecture context:** This project is the **final example** (`V5`) from the

@@ -118,6 +118,17 @@
             <artifactId>quarkus-smallrye-health</artifactId>
         </dependency>
 
+        <!-- Tolerance aux pannes : @Timeout, @Retry, @CircuitBreaker, @Fallback -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-fault-tolerance</artifactId>
+        </dependency>
+        <!-- Metriques exposees sur /q/metrics au format Prometheus -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-micrometer-registry-prometheus</artifactId>
+        </dependency>
+
         <!-- Dependency injection -->
         <dependency>
             <groupId>io.quarkus</groupId>

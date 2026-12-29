@@ -3,9 +3,6 @@ package org.acme.catalog.channel.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.NotFoundException;
-import jakarta.ws.rs.WebApplicationException;
 
 import org.acme.catalog.channel.application.dto.ChannelDTO;
 import org.acme.catalog.channel.application.dto.usecases.CreateChannelRequest;
@@ -18,6 +15,7 @@ import org.acme.catalog.guild.infrastructure.persistence.GuildRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @ApplicationScoped
 public class ChannelService {
@@ -39,13 +37,11 @@ public class ChannelService {
     @Transactional
     public ChannelDTO create(CreateChannelRequest request) {
         if (repository.existsByDiscordId(request.discordId())) {
-            throw new WebApplicationException(
-                    "Channel already exists", 409
-            );
+            throw new IllegalStateException("Channel already exists");
         }
 
         if (!guildRepository.existsByDiscordId(request.guildDiscordId())) {
-            throw new NotFoundException("Guild not found");
+            throw new NoSuchElementException("Guild not found");
         }
 
         Channel channel = Channel.of(
@@ -60,15 +56,17 @@ public class ChannelService {
         return mapper.toDTO(channel);
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public List<ChannelDTO> findAll() {
         return findAll(0, 20, null);
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public List<ChannelDTO> findAll(
             int page, int size, String name
     ) {
         if (page < 0 || size < 1 || size > 100) {
-            throw new BadRequestException(
+            throw new IllegalArgumentException(
                     "Page must be >= 0 and size between 1 and 100"
             );
         }
@@ -80,10 +78,11 @@ public class ChannelService {
                 .toList();
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public ChannelDTO findByDiscordId(String discordId) {
         ChannelEntity entity = repository.findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException("Channel not found")
+                        new NoSuchElementException("Channel not found")
                 );
 
         return mapper.toDTO(mapper.toDomain(entity));
@@ -96,7 +95,7 @@ public class ChannelService {
     ) {
         ChannelEntity entity = repository.findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException("Channel not found")
+                        new NoSuchElementException("Channel not found")
                 );
 
         entity.setName(request.name());
@@ -109,7 +108,7 @@ public class ChannelService {
     public void delete(String discordId) {
         ChannelEntity entity = repository.findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException("Channel not found")
+                        new NoSuchElementException("Channel not found")
                 );
 
         repository.delete(entity);

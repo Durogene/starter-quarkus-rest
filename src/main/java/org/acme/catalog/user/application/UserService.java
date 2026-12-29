@@ -11,7 +11,7 @@ import org.acme.catalog.user.infrastructure.persistence.UserRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import jakarta.ws.rs.NotFoundException;
+import java.util.NoSuchElementException;
 import org.acme.catalog.user.application.dto.usecases.UpdateUserRequest;
 
 @ApplicationScoped
@@ -32,7 +32,7 @@ public class UserService {
     public UserDTO create(CreateUserRequest request) {
 
         if (userRepository.existsByDiscordId(request.discordId())) {
-            throw new IllegalArgumentException(
+            throw new IllegalStateException(
                     "A user with this Discord ID already exists"
             );
         }
@@ -51,6 +51,7 @@ public class UserService {
         return userMapper.toDTO(user);
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public List<UserDTO> findAll() {
 
         return userRepository
@@ -61,11 +62,12 @@ public class UserService {
                 .toList();
     }
 
+    @Transactional(Transactional.TxType.SUPPORTS)
     public UserDTO findByDiscordId(String discordId) {
 
         UserEntity entity = userRepository.findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException(
+                        new NoSuchElementException(
                                 "User not found: " + discordId
                         )
                 );
@@ -86,7 +88,7 @@ public class UserService {
 
         UserEntity entity = userRepository.findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException(
+                        new NoSuchElementException(
                                 "User not found: " + discordId
                         )
                 );
@@ -105,7 +107,7 @@ public class UserService {
 
         UserEntity entity = userRepository.findByDiscordId(discordId)
                 .orElseThrow(() ->
-                        new NotFoundException(
+                        new NoSuchElementException(
                                 "User not found: " + discordId
                         )
                 );
