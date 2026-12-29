@@ -1,6 +1,6 @@
 # =========================================
-# Compose BASIQUE pour dev JPA/REST
-# PostgreSQL + Application Quarkus
+# PostgreSQL + les trois microservices
+# docker compose up --build
 # =========================================
 
 services:
@@ -35,50 +35,76 @@ services:
       retries: 5
       start_period: 10s
 
-  # Application Quarkus JPA/REST
-  product-catalog:
-    # Image de l'application, configurable via des variables d'environnement
-    image: ${IMAGE_GROUP:-brunoe}/${IMAGE_NAME:-product-catalog}:${IMAGE_TAG:-1.0.0-jib}
-    # Dépendance sur PostgreSQL avec vérification de santé
+  # Microservice d'IA
+  ia-service:
+    build:
+      context: .
+      args:
+        MODULE: ia-service
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "8081:8081"
+    networks:
+      - product-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/q/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # Application principale : API REST et base de donnees
+  bot-manager:
+    build:
+      context: .
+      args:
+        MODULE: .
     depends_on:
       postgres:
         condition: service_healthy
+      ia-service:
+        condition: service_healthy
     environment:
-      # Configuration base de données pour Quarkus
       DB_HOST: postgres
       DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-products}
       DB_USER: ${DB_USER:-tpuser}
       DB_PASSWORD: ${DB_PASSWORD:-Tp@2026}
-
-      # Stratégie Hibernate (update pour dev, validate pour prod)
-      HIBERNATE_GENERATION: ${HIBERNATE_GENERATION:-update}
-
-      # Bot Discord : sans token, le bot reste desactive
-      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
-
-      # Logs
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_SQL: ${LOG_SQL:-false}
-
-      # JVM Options
-      JAVA_OPTS: >-
-        -Xms256m
-        -Xmx512m
-        -XX:+UseContainerSupport
-        -XX:MaxRAMPercentage=75.0
+      IA_SERVICE_URL: http://ia-service:8081
     ports:
-      # HTTP direct (pour developpement)
-      - "${APP_HTTP_PORT:-8080}:8080"
+      - "8080:8080"
     networks:
       - product-network
-    # Vérification de l'état de santé de l'application Quarkus
     healthcheck:
-      test:
-        ["CMD-SHELL", "curl -f http://localhost:8080/q/health/ready || exit 1"]
-      interval: 30s
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/q/health/ready || exit 1"]
+      interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 10
+      start_period: 20s
+
+  # Microservice Discord : demarre quand les autres sont en bonne sante
+  discord-service:
+    build:
+      context: .
+      args:
+        MODULE: discord-service
+    depends_on:
+      bot-manager:
+        condition: service_healthy
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+      BOT_MANAGER_URL: http://bot-manager:8080
+    ports:
+      - "8082:8082"
+    networks:
+      - product-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8082/q/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
 volumes:
   postgres_data:

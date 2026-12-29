@@ -7,6 +7,7 @@ import org.acme.catalog.channel.application.dto.ChannelDTO;
 import org.acme.catalog.channel.domain.Channel;
 import org.acme.catalog.channel.infrastructure.persistence.ChannelEntity;
 
+/** Convertit entre objet metier, entite et DTO pour les channels (salons). */
 @ApplicationScoped
 public class ChannelMapper {
 

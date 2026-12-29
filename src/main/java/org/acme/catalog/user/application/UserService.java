@@ -2,6 +2,7 @@ package org.acme.catalog.user.application;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.acme.catalog.logging.Log;
 import org.acme.catalog.user.application.dto.UserDTO;
 import org.acme.catalog.user.application.dto.usecases.CreateUserRequest;
 import org.acme.catalog.user.domain.User;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import org.acme.catalog.user.application.dto.usecases.UpdateUserRequest;
 
+/** Regles metier et transactions pour les utilisateurs. */
+@Log
 @ApplicationScoped
 public class UserService {
 
@@ -52,10 +55,14 @@ public class UserService {
     }
 
     @Transactional(Transactional.TxType.SUPPORTS)
-    public List<UserDTO> findAll() {
+    public List<UserDTO> findAll(int page, int size, String name) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "Page must be >= 0 and size between 1 and 100"
+            );
+        }
 
-        return userRepository
-                .listAll()
+        return userRepository.findPage(page, size, name)
                 .stream()
                 .map(userMapper::toDomain)
                 .map(userMapper::toDTO)
@@ -114,24 +121,4 @@ public class UserService {
 
         userRepository.delete(entity);
     }
-
-    @Transactional
-    public void registerDiscordMember(
-            String discordId,
-            String username,
-            String displayName
-    ) {
-        if (userRepository.existsByDiscordId(discordId)) {
-            return;
-        }
-
-        CreateUserRequest request = new CreateUserRequest(
-                discordId,
-                username,
-                displayName
-        );
-
-        create(request);
-    }
-
 }

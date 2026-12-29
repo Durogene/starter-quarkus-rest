@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/** Acces a la base de donnees pour les roles. */
 @ApplicationScoped
 public class RoleRepository
         implements PanacheRepository<RoleEntity> {

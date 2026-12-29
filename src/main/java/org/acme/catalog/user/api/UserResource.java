@@ -12,6 +12,7 @@ import org.acme.catalog.user.application.dto.usecases.CreateUserRequest;
 import java.net.URI;
 import java.util.List;
 import org.acme.catalog.user.application.dto.usecases.UpdateUserRequest;
+/** API REST pour les utilisateurs. Aucune regle metier ici : tout est delegue au service. */
 @Path("/api/v1/users")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -25,8 +26,12 @@ public class UserResource {
     }
 
     @GET
-    public List<UserDTO> getAll() {
-        return userService.findAll();
+    public List<UserDTO> getAll(
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("name") String name
+    ) {
+        return userService.findAll(page, size, name);
     }
 
     @POST

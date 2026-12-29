@@ -1,139 +1,44 @@
-name: Java CI (JVM & Native Push)
+name: CI
 
 on:
   push:
-    branches: [ "develop", "main" ]
-    tags: [ 'v*.*.*' ]
   pull_request:
-    branches: [ "develop", "main" ]
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
-
-env:
-  REGISTRY: docker.io
-  ACCOUNT: brunoe
-  TIMESTAMP: ${{ github.event.head_commit.timestamp || github.event.pull_request.updated_at }}
+  contents: read
 
 jobs:
-  # JOB 1: Test, Push JVM, and Deploy Docs
-  build-jvm-and-docs:
-    runs-on: self-hosted
-    outputs:
-      primary_tag: ${{ steps.tag_logic.outputs.primary }}
+  tests:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
+      - name: Base de donnees
+        run: docker compose up -d --wait postgres
+      - name: Application principale
+        run: ./mvnw -B verify
+      - name: Service d'IA
+        run: ./mvnw -B -f ia-service test
+      - name: Service Discord
+        run: ./mvnw -B -f discord-service test
 
-      - name: Build & Test
-        run: |
-          unset DOCKER_METADATA_OUTPUT_JSON
-          ./mvnw -B clean verify -Dproject.build.outputTimestamp=${{ env.TIMESTAMP }}
-
-      - name: Docker Metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.ACCOUNT }}/${{ github.event.repository.name }}
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-
-      - name: Tag Logic
-        id: tag_logic
-        run: |
-          RAW_TAGS=$(echo "${{ steps.meta.outputs.tags }}" | sed 's/.*://' | xargs)
-          read -ra TAG_ARRAY <<< "$RAW_TAGS"
-          echo "primary=${TAG_ARRAY[0]}" >> $GITHUB_OUTPUT
-          echo "additional=$(IFS=, ; echo "${TAG_ARRAY[*]:1}")" >> $GITHUB_OUTPUT
-
-      - name: Login to DockerHub
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Push JVM Image
-        if: github.event_name != 'pull_request'
-        run: |
-          ./mvnw package -DskipTests -Pjvm \
-            -Dquarkus.container-image.push=true \
-            -Dquarkus.container-image.username=${{ secrets.DOCKERHUB_USERNAME }} \
-            -Dquarkus.container-image.password=${{ secrets.DOCKERHUB_TOKEN }} \
-            -Dquarkus.jib.platforms=linux/amd64,linux/arm64 \
-            -Dquarkus.container-image.tag=${{ steps.tag_logic.outputs.primary }} \
-            -Dquarkus.container-image.additional-tags=${{ steps.tag_logic.outputs.additional }}
-
-      # --- Documentation Steps Integrated Here ---
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Build Redoc & Prepare Assets
-        run: |
-          mkdir -p public
-          npx --yes @redocly/cli build-docs \
-              target/openapi-spec/openapi.yaml \
-              --output public/index.html \
-              --theme.openapi.downloadDefinitionUrl=openapi.yaml
-          cp target/openapi-spec/openapi.yaml public/openapi.yaml
-
-      - name: Deploy to GitHub Pages
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./public
-          destination_dir: ${{ github.ref == 'refs/heads/main' && '.' || github.ref_name }}
-          keep_files: true
-
-      - name: Upload to GitHub Release (Tags Only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: target/openapi-spec/openapi.yaml
-
-  # JOB 2: Build and Push Native (Parallel to save total pipeline time)
-  build-native:
-    needs: build-jvm-and-docs
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: self-hosted
+  docker:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: maven
-
-      - name: Login to DockerHub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Push Native Image
+      - uses: actions/checkout@v4
+      - name: Construire et demarrer les trois microservices
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Verifier que l'API repond
         run: |
-          NATIVE_TAG="${{ needs.build-jvm-and-docs.outputs.primary_tag }}-native"
-          ./mvnw package -Pnative -DskipTests \
-            -Dquarkus.container-image.push=true \
-            -Dquarkus.container-image.username=${{ secrets.DOCKERHUB_USERNAME }} \
-            -Dquarkus.container-image.password=${{ secrets.DOCKERHUB_TOKEN }} \
-            -Dquarkus.container-image.tag=$NATIVE_TAG
+          curl -sf localhost:8080/q/metrics > /dev/null
+          curl -sf localhost:8080/api/v1/users
+          curl -sf -H 'Content-Type: application/json' \
+            -d '{"text":"Bonjour","targetLanguage":"anglais"}' \
+            localhost:8080/api/v1/translations
+      - name: Journaux en cas d'echec
+        if: failure()
+        run: docker compose logs --tail 80

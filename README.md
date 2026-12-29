@@ -1,32 +1,95 @@
 # Bot Manager
 
-Projet fil rouge : une application Quarkus qui modélise un serveur Discord
-(guilds, channels, rôles, utilisateurs), un bot Discord4J, et un microservice d'IA.
+Projet fil rouge : une API REST qui gère les données d'un serveur Discord,
+un bot Discord et un service d'IA. Framework choisi : **Quarkus**.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    D[Discord] <--> B[discord-service :8082]
+    B -- REST --> A[application principale :8080]
+    A -- REST --> I[ia-service :8081]
+    A --> P[(PostgreSQL)]
+    I -- REST --> L[LLM Gemini]
 ```
-Discord <--> application principale :8080 --REST--> ia-service :8081 --> LLM
-                      |
-                 PostgreSQL :15432
+
+| Microservice | Dossier | Rôle |
+|---|---|---|
+| Application principale | `src/` | API REST, règles métier, base de données |
+| Service Discord | `discord-service/` | Écoute Discord et répond aux commandes |
+| Service d'IA | `ia-service/` | Traduit un texte avec un LLM |
+
+## Modèle de données
+
+```mermaid
+classDiagram
+    Guild "1" -- "0..*" Channel : contient
+    Guild "1" -- "0..*" Role : définit
+    class User {
+        UUID id
+        String discordId
+        String username
+        String displayName
+        LocalDateTime joinedAt
+    }
+    class Guild {
+        Long id
+        String discordId
+        String name
+        String description
+    }
+    class Channel {
+        Long id
+        String discordId
+        String name
+        String type
+    }
+    class Role {
+        Long id
+        String discordId
+        String name
+    }
 ```
 
-| Dossier | Rôle |
-|---|---|
-| `src/` | API REST, persistance, bot Discord |
-| `ia-service/` | Microservice d'IA : `POST /api/v1/ia/translate` |
+## Lancer en développement
 
-## Lancer le projet
-
-Variables utiles (toutes facultatives) : `DISCORD_TOKEN`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_URL`.
-Ne jamais les écrire dans un fichier versionné.
+Secrets, en variables d'environnement : `DISCORD_TOKEN` et `LLM_API_KEY`. Ne jamais les committer.
+Sans eux, tout démarre quand même : le bot reste éteint et la traduction renvoie un message de secours.
 
 ```bash
-docker compose up -d postgres          # base de données
-./mvnw quarkus:dev                     # terminal 1 : application principale
-./mvnw -f ia-service quarkus:dev       # terminal 2 : microservice d'IA
+docker compose up -d postgres
+./mvnw quarkus:dev                        # terminal 1
+./mvnw -f ia-service quarkus:dev          # terminal 2
+./mvnw -f discord-service quarkus:dev     # terminal 3
 ```
 
-Tests : `./mvnw test` et `./mvnw -f ia-service test`.
-Exemples de requêtes : [`requests.http`](requests.http).
+Swagger : http://localhost:8080/swagger-ui
+
+## Lancer avec Docker
+
+```bash
+cp .env.example .env      # puis remplir les secrets
+docker compose up --build
+```
+
+## Commandes du bot
+
+- `!ping` : répond « Pong! »
+- `!traduire Bonjour` : traduit en anglais
+
+Un nouveau membre du serveur est enregistré en base et reçoit un rôle.
+
+## Tests
+
+```bash
+./mvnw verify                       # tests unitaires et d'intégration (Docker nécessaire)
+./mvnw -f ia-service test
+./mvnw -f discord-service test
+```
+
+GitHub Actions relance ces tests à chaque push (`.github/workflows/ci.yml`).
+Javadoc : `./mvnw javadoc:javadoc`.
 
 ---
 

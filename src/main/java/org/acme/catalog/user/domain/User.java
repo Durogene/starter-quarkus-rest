@@ -2,6 +2,7 @@ package org.acme.catalog.user.domain;
 
 import java.time.LocalDateTime;
 
+/** Objet metier en Java pur, sans dependance technique. */
 public record User(
         String discordId,
         String username,

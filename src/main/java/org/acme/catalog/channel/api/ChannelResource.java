@@ -15,6 +15,7 @@ import org.acme.catalog.channel.application.dto.usecases.UpdateChannelRequest;
 import java.net.URI;
 import java.util.List;
 
+/** API REST pour les channels (salons). Aucune regle metier ici : tout est delegue au service. */
 @Path("/api/v1/channels")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)

@@ -6,6 +6,7 @@ import org.acme.catalog.guild.infrastructure.persistence.GuildEntity;
 
 import java.time.LocalDateTime;
 
+/** Table de la base de donnees pour les channels (salons). */
 @Entity
 @Table(name = "discord_channels")
 public class ChannelEntity {

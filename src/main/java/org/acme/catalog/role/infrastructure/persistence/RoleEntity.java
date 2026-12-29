@@ -6,6 +6,7 @@ import org.acme.catalog.guild.infrastructure.persistence.GuildEntity;
 
 import java.time.LocalDateTime;
 
+/** Table de la base de donnees pour les roles. */
 @Entity
 @Table(name = "discord_roles")
 public class RoleEntity {

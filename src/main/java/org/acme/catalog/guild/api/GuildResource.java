@@ -15,6 +15,7 @@ import org.acme.catalog.guild.application.dto.usecases.UpdateGuildRequest;
 import java.net.URI;
 import java.util.List;
 
+/** API REST pour les guilds (serveurs Discord). Aucune regle metier ici : tout est delegue au service. */
 @Path("/api/v1/guilds")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)

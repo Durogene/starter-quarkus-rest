@@ -7,6 +7,7 @@ import org.acme.catalog.guild.application.dto.GuildDTO;
 import org.acme.catalog.guild.domain.Guild;
 import org.acme.catalog.guild.infrastructure.persistence.GuildEntity;
 
+/** Convertit entre objet metier, entite et DTO pour les guilds (serveurs Discord). */
 @ApplicationScoped
 public class GuildMapper {
 

@@ -4,6 +4,7 @@ package org.acme.catalog.guild.infrastructure.persistence;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/** Table de la base de donnees pour les guilds (serveurs Discord). */
 @Entity
 @Table(name = "guilds")
 public class GuildEntity {

@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/** Table de la base de donnees pour les utilisateurs. */
 @Entity
 @Table(name = "users")
 public class UserEntity {

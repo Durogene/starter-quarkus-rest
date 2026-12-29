@@ -6,6 +6,7 @@ import org.acme.catalog.role.application.dto.RoleDTO;
 import org.acme.catalog.role.domain.Role;
 import org.acme.catalog.role.infrastructure.persistence.RoleEntity;
 
+/** Convertit entre objet metier, entite et DTO pour les roles. */
 @ApplicationScoped
 public class RoleMapper {
 

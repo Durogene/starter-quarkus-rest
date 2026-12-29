@@ -28,3 +28,7 @@ dist/
 # Autres fichiers temporaires
 *.tmp
 *.bak
+
+# Dossiers compiles des microservices et secrets
+**/target/
+.env

@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+/** Regles metier et transactions pour les guilds (serveurs Discord). */
 @ApplicationScoped
 public class GuildService {
 

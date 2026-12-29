@@ -15,6 +15,7 @@ import org.acme.catalog.role.application.dto.usecases.UpdateRoleRequest;
 import java.net.URI;
 import java.util.List;
 
+/** API REST pour les roles. Aucune regle metier ici : tout est delegue au service. */
 @Path("/api/v1/roles")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)

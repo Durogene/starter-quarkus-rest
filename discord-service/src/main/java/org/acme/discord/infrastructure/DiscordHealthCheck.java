@@ -1,4 +1,4 @@
-package org.acme.catalog.discord.infrastructure;
+package org.acme.discord.infrastructure;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -8,7 +8,6 @@ import org.eclipse.microprofile.health.Readiness;
 
 /**
  * Ajoute l'etat du bot a /q/health/ready.
- * La base de donnees est deja verifiee automatiquement par Quarkus.
  */
 @Readiness
 @ApplicationScoped

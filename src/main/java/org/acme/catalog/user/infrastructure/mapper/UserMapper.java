@@ -5,6 +5,7 @@ import org.acme.catalog.user.application.dto.UserDTO;
 import org.acme.catalog.user.domain.User;
 import org.acme.catalog.user.infrastructure.persistence.UserEntity;
 
+/** Convertit entre objet metier, entite et DTO pour les utilisateurs. */
 @ApplicationScoped
 public class UserMapper {
 

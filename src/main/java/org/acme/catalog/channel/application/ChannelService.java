@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+/** Regles metier et transactions pour les channels (salons). */
 @ApplicationScoped
 public class ChannelService {
 
